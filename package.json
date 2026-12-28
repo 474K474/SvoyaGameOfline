@@ -1,1 +1,7 @@
-{ "name": "svoya-game-offline", "version": "1.0.0", "private": true, "scripts": { "test": "node test/engine.test.js" } }
+{
+  "name": "svoya-game-offline",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": { "start": "node local/server.js", "test": "node test/engine.test.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -10,7 +10,7 @@ function render(m) {
   const st = m.state, app = $('#app');
   if (st.phase === 'lobby') {
     app.innerHTML = `<div class="lobby"><h1>${esc(st.title)}</h1>
-      <div class="ticketqr"><img class="qr" src="${st.qr}"><div><p class="lead">Наведи камеру телефона на код и нажми «Войти в игру»</p><p class="url">Код комнаты: ${esc((st.code || '').toUpperCase())}</p></div></div>
+      <div class="ticketqr"><img class="qr" src="${st.qr}"><div><p class="lead">Наведи камеру телефона на код и нажми «Войти в игру»</p><p class="url">${st.code === 'lan' ? 'Играем по локальной сети' : 'Код комнаты: ' + esc((st.code || '').toUpperCase())}</p></div></div>
       ${st.players.length ? scoreboard(st, false) : '<p class="lead" style="margin-top:2vw">Пока никого нет</p>'}</div>`;
     return;
   }

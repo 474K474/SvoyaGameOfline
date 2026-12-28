@@ -29,7 +29,7 @@ function render(m) {
   const mid = (st.cur && st.cur.kind === 'mod') ? st.cur : null;
   let h = `<h2>Ведущий. ${esc(st.title)}</h2>`;
   if (st.phase === 'lobby') {
-    h += `<div class="panel"><p>Код комнаты: <b style="font-size:22px;letter-spacing:.15em">${esc((st.code || '…').toUpperCase())}</b></p>
+    h += `<div class="panel"><p>${st.code === 'lan' ? 'Режим: <b>локальная сеть</b> (интернет не нужен)' : 'Код комнаты: <b style="font-size:22px;letter-spacing:.15em">' + esc((st.code || '…').toUpperCase()) + '</b>'}</p>
       <p>1. Откройте на телевизоре (или втором окне) страницу <a style="color:#9fb0ff" target="_blank" href="${esc(tvUrl(st.code))}">экран ТВ</a>.<br>
       2. Игроки наводят камеру телефона на QR-код с экрана или открывают <b>${esc(st.joinUrl)}</b></p>
       <p>Подключились: ${st.players.map((p) => esc(p.name) + (p.online ? '' : ' (нет связи)') + ` <button class="ghost" onclick="rename('${p.id}')">имя</button>`).join(' ') || 'никого'}</p>
@@ -109,7 +109,7 @@ for (const k of ['pick', 'setC', 'catTo', 'verd', 'modTarget', 'rename']) window
 // ---------- запуск: загрузка файла игры, движок, связь ----------
 let engine = null, net = null, gameJson = null;
 const env = { joinUrl: '', code: '', qr: null };
-const base = () => location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+const base = () => window.__base || location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 const keep = () => (location.search.match(/[?&]broker=[^&#]+/) || [''])[0].replace('&', '?');
 const tvUrl = (code) => base() + 'tv.html' + keep() + '#' + code;
 const playUrl = (code) => base() + 'play.html' + keep() + '#' + code;
@@ -135,7 +135,9 @@ function begin(game) {
   env.onChange = () => { render({ state: engine.view('host') }); net && net.broadcast(); };
   conn = { send: (o) => engine.handleHost(o), pid: null };
   render({ state: engine.view('host') });
-  net = SvoyaNet.startHost(engine, (code) => {
+  net = SvoyaNet.startHost(engine, (code, info) => {
+    if (info && info.base) window.__base = info.base;
+    env.local = !!(info && info.local);
     env.code = code;
     env.joinUrl = playUrl(code);
     const q = qrcode(0, 'M'); q.addData(env.joinUrl); q.make();
