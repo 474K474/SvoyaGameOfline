@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Своя игра</title><link rel="stylesheet" href="css/style.css"></head>
+<body class="small"><div id="app"></div>
+<script src="lib/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/common.js"></script>
+<script>
+let conn, me = null;
+const act = (type, extra = {}) => conn.send({ type, ...extra });
+window.act = act;
+function buzz() { navigator.vibrate && navigator.vibrate(60); act('buzz'); }
+function sendBet() { act('bet', { bet: $('#bet').value, answer: $('#ans').value }); }
+function sendFinal() { act('finalBet', { bet: $('#fbet').value, value: $('#fval').value }); }
+window.buzz = buzz; window.sendBet = sendBet; window.sendFinal = sendFinal;
+
+function join() { act('join', { name: ($('#nm') || {}).value || '' }); }
+window.join = join;
+
+function render(m) {
+  const st = m.state, app = $('#app');
+  me = st.players.find((p) => p.id === m.you);
+  if (!me) {
+    app.innerHTML = `<div class="center" style="padding-top:12vh"><h2 style="letter-spacing:.06em;text-transform:uppercase;color:var(--amber);font-size:30px;margin-top:6px">${esc(st.title)}</h2>
+      <p class="lead" style="margin:18px 0">Как тебя записать?</p>
+      <input id="nm" maxlength="24" placeholder="Твоё имя" autocomplete="off">
+      <button class="ok" style="width:100%;font-size:22px;padding:16px;margin-top:10px" onclick="join()">Войти в игру</button></div>`;
+    return;
+  }
+  let h = `<div class="phone-top"><div><div class="lab">Игрок</div><div class="who">${esc(me.name)}${chips(me)}</div></div><div style="text-align:right"><div class="lab">Очки</div><div class="phone-score">${me.score}</div></div></div>`;
+  const c = st.cur, f = st.final;
+  if (st.phase === 'lobby') h += `<p class="center lead" style="margin:40px 0;color:#b7c0d0">Ты в игре. Ждём начала…</p>`;
+  else if (st.phase === 'board' && !c) h += `<p class="center lead" style="margin:40px 0;color:#b7c0d0">${st.chooser === me.id ? 'Твой выбор: скажи ведущему тему и цену' : 'Смотри на экран'}</p>`;
+  else if (st.phase === 'final_ready') h += `<p class="center lead" style="margin:40px 0;color:#b7c0d0">Скоро финал</p>`;
+  else if (st.phase === 'final' && f) h += finalHtml(st, f);
+  else if (c) h += curHtml(st, c);
+  h += `<div class="score" style="margin-top:18px">${st.players.map((p) => `<div class="pl ${p.id === me.id ? 'now' : ''}"><div class="pn">${esc(p.name)}${chips(p)}</div><div class="ps">${p.score}</div></div>`).join('')}</div>`;
+  app.innerHTML = h;
+}
+
+function curHtml(st, c) {
+  const s = c.status;
+  const header = `<div class="lab" style="margin:14px 0 0">${esc(c.theme)} · ${c.pts}</div>`;
+  if (c.kind === 'mod') return header + picsHtml((c.modInfo || {}).pics) + `<h1 class="center q">${esc((c.modInfo || {}).title)}</h1><p class="center lead">${esc((c.modInfo || {}).text)}</p>`;
+  if (s === 'cat_pick') return header + `<div class="pics" style="justify-content:center"><img class="art" src="img/pics/cat_face.png" alt=""></div><h1 class="center q">Кот в мешке</h1><p class="center lead">${c.chooser === me.id ? 'Ты выбираешь, кому отдать. Скажи ведущему' : 'Ждём, кому отдадут'}</p>`;
+  if (s === 'buzz') {
+    const locked = c.locked.includes(me.id);
+    return header + wrongHtml(c) + `<button class="buzz ${locked ? 'off' : ''}" ${locked ? 'disabled' : ''} onclick="buzz()">${locked ? 'Ты уже отвечал' : 'Жми!'}</button>`;
+  }
+  if (s === 'answering') return header + wrongHtml(c) + `<h1 class="center q" style="margin-top:30px">${c.who === me.id ? 'Отвечай вслух!' : esc(nameOf(st, c.who)) + ' отвечает'}</h1>`;
+  if (s === 'casino_pick') {
+    if (c.who !== me.id) return header + `<h1 class="center q" style="margin-top:30px">${esc(nameOf(st, c.who))} делает ставку</h1>`;
+    return header + `<h1 class="center q" style="margin:20px 0">Красное, чёрное или зеро?</h1><button class="color red" onclick="act('casinoPick',{color:'red'})">Красное</button><button class="color black" onclick="act('casinoPick',{color:'black'})">Чёрное</button><button class="color zero" onclick="act('casinoPick',{color:'zero'})">Зеро (выигрыш ×10)</button>`;
+  }
+  if (s === 'betting') {
+    const mine = c.bets[me.id];
+    return header + `<h1 class="q" style="margin:14px 0">${esc(c.q || '')}</h1>${mine ? `<p class="center lead">Ставка ${mine.bet} принята. Ждём остальных</p>` : `<input id="ans" placeholder="Твой ответ"><input id="bet" type="number" inputmode="numeric" placeholder="Ставка (до ${Math.max(0, me.score)})"><button class="ok" style="width:100%;padding:14px" onclick="sendBet()">Отправить</button>`}`;
+  }
+  if (s === 'revealed') return header + `<h1 class="center q" style="margin-top:24px">${c.a ? esc(c.a) : 'Готово'}</h1>`;
+  return header + `<p class="center lead">Смотри на экран</p>`;
+}
+
+function finalHtml(st, f) {
+  let h = `<h2 class="center" style="font-family:var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)">Финал</h2>`;
+  if (f.phase === 'strike') {
+    const my = f.striker === me.id;
+    h += `<p class="center lead">${my ? 'Вычеркни один вариант' : esc(nameOf(st, f.striker)) + ' вычёркивает'}</p>`;
+    h += f.options.map((o, i) => `<button style="width:100%;font-size:18px" class="${o.struck ? 'ghost' : ''}" ${my && !o.struck ? `onclick="act('strike',{idx:${i}})"` : 'disabled'}>${o.struck ? '<s>' + esc(o.name) + '</s>' : esc(o.name)}</button>`).join('');
+  } else if (f.phase === 'bet') {
+    const chosen = f.options[f.chosen];
+    const mine = f.bets[me.id];
+    h += `<p class="center big">${esc(chosen.name)}</p><p class="center">${esc(f.rule)}</p>`;
+    h += mine ? `<p class="center big">Принято: ${mine.value}${f.unit ? ' ' + esc(f.unit) : ''}, ставка ${mine.bet}</p>` : `<input id="fval" type="number" inputmode="decimal" placeholder="Твой ответ (число${f.unit ? ", " + esc(f.unit) : ""})"><input id="fbet" type="number" inputmode="numeric" placeholder="Ставка (до ${Math.max(0, me.score)})"><button class="ok" style="width:100%" onclick="sendFinal()">Отправить</button>`;
+  } else if (f.phase === 'result') {
+    h += `<p class="center big">Смотри на экран</p>`;
+  }
+  return h;
+}
+
+conn = connect('player', render);
+</script></body></html>

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Своя игра: шаблон</title><link rel="stylesheet" href="css/style.css">
+<style>body{padding:3vw;max-width:980px;margin:0 auto} h1{font-size:44px;color:var(--amber);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px} .lead{font-size:20px;color:#d6ddff;margin:0 0 26px} .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px} .card{background:var(--cell);padding:20px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:#fff;border:3px solid var(--cell)} .card:hover{border-color:var(--amber)} .card b{font-size:22px;text-transform:uppercase;color:var(--amber)} .card span{color:#d6ddff} small{display:block;margin-top:28px;color:var(--mute);line-height:1.5}</style></head>
+<body>
+<h1>Своя игра</h1>
+<p class="lead">Сделайте свою «Свою игру» для семьи, друзей или коллектива. Экран на телевизоре, кнопки на телефонах. Ничего не нужно устанавливать, ваши вопросы нигде не хранятся.</p>
+<div class="cards">
+  <a class="card" href="editor.html"><b>1. Редактор</b><span>Вносите темы, вопросы, туры и финал в форме. Можно сохранить игру в файл.</span></a>
+  <a class="card" href="prompt.html"><b>2. С помощью ИИ</b><span>Скопируйте промпт, подготовьте вопросы вместе с ИИ и получите готовый файл игры.</span></a>
+  <a class="card" href="host.html"><b>3. Играть</b><span>Загрузите файл игры (или возьмите пример) и откройте комнату для телефонов и ТВ.</span></a>
+</div>
+<small>Как это работает: страница ведущего сама служит «сервером» игры, а телефоны и телевизор подключаются к ней напрямую через браузер. Всем устройствам нужен интернет. Данные игры не отправляются и не сохраняются на сервере. Если закрыть страницу ведущего, текущая игра прервётся, поэтому сохраняйте файл игры (кнопка «Скачать JSON»).</small>
+</body></html>

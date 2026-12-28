@@ -1,0 +1,118 @@
+/* Классика «Своя игра»: тёмно-синий фон, синие клетки, золотые цифры, белый текст заглавными. Без градиентов и эффектов. */
+:root {
+  --bg: #050b3a; --cell: #0a1ea6; --cell2: #07147a; --line: #02051f;
+  --amber: #ffd23f; --ink: #ffffff; --mute: #9fb0ff;
+  --ok: #2fbf71; --no: #e5484d;
+  --cond: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  --txt: "Segoe UI", system-ui, Roboto, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; color: var(--ink); font-family: var(--txt); background: var(--bg); }
+body { padding: 1.4vw 2vw; }
+body.small { padding: 14px; }
+h1, h2 { margin: 0; font-weight: 800; }
+.lab { text-transform: uppercase; letter-spacing: .14em; font-size: 1vw; color: var(--mute); font-weight: 700; }
+body.small .lab { font-size: 10px; }
+
+.title { margin-bottom: 1vw; }
+.title h1 { font-size: 2.8vw; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); line-height: 1; }
+body.small .title h1 { font-size: 20px; }
+
+/* ---------- игровое поле ---------- */
+table.board { width: 100%; border-collapse: separate; border-spacing: .35vw; table-layout: fixed; background: var(--line); }
+.board th { width: 21%; background: var(--cell2); color: var(--ink); text-align: center; text-transform: uppercase; font-weight: 800; font-size: 1.7vw; letter-spacing: .04em; padding: .6vw 1vw; line-height: 1.15; }
+.board td { background: var(--cell); text-align: center; font-weight: 800; font-size: 4.4vw; color: var(--amber); height: 7.3vw; padding: 0; text-shadow: .18vw .18vw 0 #000; }
+.board td.used { background: var(--bg); color: transparent; text-shadow: none; }
+.board td.open { background: #1a34d6; outline: .3vw solid var(--amber); outline-offset: -.3vw; }
+.board td.click { cursor: pointer; } .board td.click:hover { background: #1a34d6; }
+body.small table.board { border-spacing: 3px; }
+body.small .board th { font-size: 12px; padding: 5px 6px; }
+body.small .board td { font-size: 22px; height: 44px; text-shadow: 1px 1px 0 #000; }
+
+/* ---------- игроки ---------- */
+.score { display: flex; gap: .8vw; margin-top: 1.4vw; }
+.pl { flex: 1; position: relative; background: var(--cell); border: .25vw solid var(--cell); padding: .5vw 1.2vw; display: flex; justify-content: space-between; align-items: baseline; }
+.pl.now { border-color: var(--amber); } .pl.off { opacity: .45; }
+.pn { text-transform: uppercase; font-weight: 700; font-size: 1.8vw; letter-spacing: .04em; }
+.ps { font-size: 3.4vw; font-weight: 800; color: var(--amber); line-height: 1; }
+.pl.neg .ps { color: #ff8a8e; }
+.picker { position: absolute; left: 1.2vw; top: -.8vw; background: var(--amber); color: #1a1500; font-size: .95vw; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: .05vw .7vw; }
+.chip { font-style: normal; font-size: .6em; margin-left: .6em; padding: .05em .6em; background: #fff; color: var(--cell); font-weight: 800; letter-spacing: .06em; vertical-align: .15em; }
+.chip.dbl { background: var(--amber); color: #1a1500; }
+body.small .score { gap: 6px; margin-top: 12px; } body.small .pl { padding: 6px 10px; border-width: 2px; }
+body.small .pn { font-size: 13px; } body.small .ps { font-size: 22px; } body.small .picker { font-size: 9px; top: -8px; left: 8px; padding: 0 6px; }
+
+/* ---------- вопрос ---------- */
+.overlay { z-index: 50; position: fixed; inset: 0; padding: 2.4vw 4vw; overflow: auto; display: flex; flex-direction: column; justify-content: center; background: var(--bg); }
+.pass { background: var(--cell); width: 100%; border: .35vw solid var(--line); }
+.pass-top { display: flex; justify-content: space-between; align-items: baseline; padding: .9vw 2.4vw; background: var(--cell2); text-transform: uppercase; font-weight: 800; font-size: 2vw; letter-spacing: .06em; }
+.pass-top .fare { font-size: 3.4vw; color: var(--amber); line-height: 1; }
+.pass-main { padding: 2.4vw 3vw 2.8vw; text-align: center; min-width: 0; }
+h1.q { font-size: 3.6vw; line-height: 1.25; font-weight: 800; text-transform: uppercase; text-wrap: balance; letter-spacing: .02em; }
+.lead { font-size: 2vw; color: #d6ddff; margin: .8vw 0 0; }
+.big { font-size: 2vw; }
+.tag { display: inline-block; text-transform: uppercase; letter-spacing: .1em; font-size: 1.15vw; font-weight: 800; background: var(--amber); color: #1a1500; padding: .25vw 1vw; margin: 0 .6vw 1vw 0; }
+.tag.warn { background: #ff6b3d; color: #fff; }
+.pics { display: flex; align-items: center; justify-content: center; margin: .2vw 0 1.2vw; }
+.art { height: 15vw; width: auto; max-width: 30vw; object-fit: contain; margin: 0 .8vw; border: .3vw solid #fff; }
+.plus { font-size: 6vw; font-weight: 800; color: var(--amber); margin: 0 1.2vw; }
+.photo { max-height: 44vh; max-width: 70%; display: block; margin: .2vw auto 1.2vw; border: .3vw solid #fff; }
+.state { margin-top: 1.6vw; text-transform: uppercase; font-weight: 800; letter-spacing: .08em; font-size: 2.2vw; color: var(--amber); text-align: center; }
+.state.pulse { animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .45; } }
+.wrong { display: inline-block; margin: 1.2vw 1vw 0 0; background: var(--no); color: #fff; padding: .3vw 1.2vw; font-size: 1.9vw; }
+.wrong b { text-transform: uppercase; letter-spacing: .1em; margin-right: .6vw; }
+.answer { margin: 1.6vw auto 0; display: block; width: fit-content; background: var(--ok); color: #fff; padding: .8vw 2.4vw; font-size: 2.8vw; font-weight: 800; text-transform: uppercase; }
+.result { margin-top: 1.2vw; font-size: 2.3vw; color: var(--amber); text-align: center; }
+.panel { background: var(--cell2); padding: .8vw 1.4vw; margin: 1vw 0; }
+.roulette { display: flex; gap: 1.2vw; margin-top: 1.4vw; justify-content: center; }
+.disc { display: inline-flex; align-items: center; justify-content: center; width: 10vw; height: 10vw; border-radius: 50%; font-size: 1.6vw; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #fff; border: .4vw solid #fff; }
+.disc.red { background: #c61e2b; } .disc.black { background: #141414; } .disc.zero { background: #138a3c; }
+.disc.small { width: 4vw; height: 4vw; font-size: 0; border-width: .2vw; vertical-align: middle; margin-right: 1vw; }
+.opts { display: flex; gap: 1vw; flex-wrap: wrap; margin: 1.2vw 0 0; justify-content: center; }
+.opts span { background: var(--cell2); padding: .6vw 1.6vw; font-size: 2.2vw; font-weight: 700; border: .2vw solid var(--cell2); }
+.opts span.struck { text-decoration: line-through; opacity: .3; } .opts span.chosen { border-color: var(--amber); color: var(--amber); }
+
+/* ---------- лобби ---------- */
+.lobby { text-align: center; padding-top: 2vw; }
+.lobby h1 { font-size: 6vw; letter-spacing: .06em; text-transform: uppercase; color: var(--amber); margin: .6vw 0 2vw; }
+.ticketqr { display: inline-flex; align-items: center; gap: 3vw; background: var(--cell); padding: 1.6vw 3vw 1.6vw 1.6vw; text-align: left; }
+.lobby img.qr { width: 18vw; display: block; background: #fff; padding: .6vw; }
+.ticketqr .lead { color: #fff; font-size: 2.2vw; max-width: 28vw; margin: 0; } .lobby .url { font-family: Consolas, monospace; font-size: 1.5vw; color: var(--mute); margin: 1vw 0 0; }
+.lobby .score { max-width: 70vw; margin: 3vw auto 0; }
+
+/* ---------- кнопки и формы ---------- */
+button { font: inherit; font-weight: 700; border: 0; border-radius: 4px; padding: 10px 16px; background: #26359b; color: #fff; cursor: pointer; margin: 3px; }
+button:hover { background: #3346bd; } button:active { transform: translateY(1px); }
+button.ok { background: #1f9d5c; } button.no { background: #cf3d42; } button.ghost { background: transparent; color: #c8d1ff; border: 1px solid #3a4aa8; }
+button:disabled { opacity: .35; cursor: default; }
+body.small .panel { padding: 12px; margin: 10px 0; } body.small .panel p { margin: 6px 0; }
+body.small .pass { border-width: 2px; } body.small .pass-top { font-size: 13px; padding: 6px 12px; } body.small .pass-top .fare { font-size: 22px; } body.small .pass-main { padding: 14px 14px 16px; }
+body.small h1.q { font-size: 20px; } body.small .lead { font-size: 15px; } body.small .big { font-size: 18px; }
+body.small .tag { font-size: 10px; padding: 2px 8px; margin-bottom: 8px; }
+body.small .art { height: 84px; margin: 0 4px; border-width: 2px; } body.small .plus { font-size: 34px; margin: 0 8px; }
+body.small .photo { max-height: 200px; max-width: 100%; border-width: 2px; }
+body.small .answer { font-size: 17px; padding: 6px 12px; } body.small .result { font-size: 15px; } body.small .state { font-size: 16px; }
+body.small .wrong { font-size: 14px; padding: 3px 10px; margin: 8px 6px 0 0; }
+body.small .disc { width: 70px; height: 70px; font-size: 11px; border-width: 3px; } body.small .roulette { gap: 8px; }
+body.small .opts span { font-size: 14px; padding: 4px 10px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+input { font: inherit; padding: 12px; border-radius: 4px; border: 0; width: 100%; margin: 4px 0; background: #fff; color: #111; }
+.center { text-align: center; }
+
+/* ---------- телефон ---------- */
+.phone-top { display: flex; justify-content: space-between; align-items: end; background: var(--cell); padding: 10px 16px; }
+.phone-top .who { text-transform: uppercase; font-weight: 800; letter-spacing: .04em; font-size: 20px; }
+.phone-score { font-size: 38px; font-weight: 800; line-height: 1; color: var(--amber); }
+.buzz { width: 72vw; height: 72vw; max-width: 320px; max-height: 320px; border-radius: 50%; font-size: 42px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; margin: 26px auto; display: block; background: #d62828; border: 8px solid #fff; }
+.buzz:active { background: #a81d1d; transform: none; }
+.buzz.off { background: #1a2268; border-color: #3a4aa8; color: #8d9be0; font-size: 22px; }
+.color { width: 100%; padding: 22px 0; font-size: 26px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border-radius: 6px; margin: 5px 0; border: 3px solid #fff; }
+.color.red { background: #c61e2b; } .color.black { background: #141414; } .color.zero { background: #138a3c; }
+
+/* ---------- заставка тура: темы выезжают по одной ---------- */
+.intro { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.intro h1 { font-size: 5vw; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); margin-bottom: 3vw; }
+.intro-list { display: flex; flex-direction: column; gap: 1.2vw; align-items: center; }
+.intro-theme { background: var(--cell); padding: .9vw 5vw; min-width: 40vw; font-size: 3.4vw; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; opacity: 0; transform: translateY(2vw); animation: introIn .35s ease-out forwards; }
+@keyframes introIn { to { opacity: 1; transform: none; } }

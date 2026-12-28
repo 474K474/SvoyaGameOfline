@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Своя игра — ведущий</title><link rel="stylesheet" href="css/style.css"></head>
+<body class="small"><div id="app"></div>
+<script src="lib/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="js/schema.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script>
+let conn, last;
+const act = (type, extra = {}) => conn.send({ type, ...extra });
+window.act = act;
+
+function playerButtons(st, fn, exclude) {
+  return st.players.filter((p) => p.id !== exclude).map((p) => `<button class="ghost" onclick="${fn}('${p.id}')">${esc(p.name)}</button>`).join('');
+}
+const pick = (th, s) => act('pick', { th, s });
+const setC = (pid) => act('setChooser', { pid });
+const catTo = (pid) => act('catTo', { pid });
+const verd = (ok) => act('verdict', { ok });
+let modFrom = null;
+const modTarget = (pid) => act('applyMod', { target: pid });
+const modPair = (target, from) => act('applyMod', { target, from });
+
+function render(m) {
+  const st = (last = m.state), app = $('#app');
+  const mid = (st.cur && st.cur.kind === 'mod') ? st.cur : null;
+  let h = `<h2>Ведущий. ${esc(st.title)}</h2>`;
+  if (st.phase === 'lobby') {
+    h += `<div class="panel"><p>Код комнаты: <b style="font-size:22px;letter-spacing:.15em">${esc((st.code || '…').toUpperCase())}</b></p>
+      <p>1. Откройте на телевизоре (или втором окне) страницу <a style="color:#9fb0ff" target="_blank" href="${esc(tvUrl(st.code))}">экран ТВ</a>.<br>
+      2. Игроки наводят камеру телефона на QR-код с экрана или открывают <b>${esc(st.joinUrl)}</b></p>
+      <p>Подключились: ${st.players.map((p) => esc(p.name) + (p.online ? '' : ' (нет связи)') + ` <button class="ghost" onclick="rename('${p.id}')">имя</button>`).join(' ') || 'никого'}</p>
+      <button class="ok" onclick="act('start')" ${st.players.length ? '' : 'disabled'}>Начать игру</button>
+      <button class="ghost" onclick="saveGame()">Сохранить игру (JSON)</button> <button class="ghost" onclick="newGame()">Другая игра</button></div>`;
+  }
+  if (st.phase === 'board' || st.phase === 'final_ready' || st.phase === 'final') {
+    h += `<div class="panel row"><b>${esc(st.tourName || 'Финал')}</b> <span style="flex:1"></span>Выбирает: ${st.players.map((p) => `<button class="${st.chooser === p.id ? '' : 'ghost'}" onclick="setC('${p.id}')">${esc(p.name)}</button>`).join('')}</div>`;
+  }
+  if (st.phase === 'board' && st.intro) h += `<div class="panel"><p>На экране показываются темы тура: ${st.themeNames.map(esc).join(', ')}</p><button class="ok" onclick="act('introDone')">Начать тур</button></div>`;
+  if (st.phase === 'board' && !st.intro) {
+    h += '<table class="board">' + st.board.map((th, ti) => `<tr><th>${esc(th.name)}</th>${th.slots.map((s, si) => {
+      return `<td class="${s.used ? 'used' : 'click'} ${s.open ? 'open' : ''}" ${s.used || st.cur ? '' : `onclick="pick(${ti},${si})"`}>${s.pts}</td>`;
+    }).join('')}</tr>`).join('') + '</table>';
+    if (st.cur) h += curPanel(st);
+    else if (st.tourDone) h += `<div class="panel"><button class="ok" onclick="act('nextTour')">${st.tour + 1 < st.tourCount ? 'Следующий тур' : 'К финалу'}</button></div>`;
+    else h += `<div class="panel"><button class="ghost" onclick="if(confirm('Перейти дальше, не доигрывая?'))act('nextTour')">Пропустить остаток тура</button></div>`;
+  }
+  if (st.phase === 'final_ready') h += `<div class="panel"><button class="ok" onclick="act('startFinal')">Начать финал</button></div>`;
+  if (st.phase === 'final') h += finalPanel(st);
+  h += scoreboard(st);
+  h += `<div class="panel"><b>Очки вручную:</b> ${st.players.map((p) => `<span>${esc(p.name)} <button class="ghost" onclick="rename('${p.id}')">имя</button><button class="ghost" onclick="act('adjust',{pid:'${p.id}',delta:-100})">−100</button><button class="ghost" onclick="act('adjust',{pid:'${p.id}',delta:100})">+100</button></span>`).join(' ')}
+    <br><button class="ghost" onclick="if(confirm('Сбросить игру и очки?'))act('reset')">Сбросить игру</button></div>`;
+  app.innerHTML = h;
+}
+
+function curPanel(st) {
+  const c = st.cur;
+  let h = `<div class="panel">` + questionBlock(c, st);
+  if (c.a && c.kind !== 'mod') h += `<div class="answer" style="background:#5b3d00;border-bottom-color:#3a2800">Ответ (видишь только ты): ${esc(c.a)}</div>`;
+  if (c.note) h += `<p class="rt">Заметка: ${esc(c.note)}</p>`;
+  if (c.hostJudged) h += `<p class="rt">Верный ответ решаешь ты.</p>`;
+  const s = c.status;
+  if (s === 'buzz') h += `${wrongHtml(c)}<p>Кнопки открыты, ждём, кто нажмёт. ${c.locked.length ? 'Уже отвечали: ' + c.locked.map((id) => esc(nameOf(st, id))).join(', ') : ''}</p>`;
+  if (s === 'cat_pick') h += `<p>Кот в мешке. Выбирает ${esc(nameOf(st, c.chooser))}. Кому отдать?</p>${playerButtons(st, 'catTo', c.chooser)}`;
+  if (s === 'answering') h += `${wrongHtml(c)}<p>Отвечает <b>${esc(nameOf(st, c.who))}</b></p><button class="ok" onclick="verd(true)">Верно</button><button class="no" onclick="verd(false)">Неверно</button>`;
+  if (s === 'casino_pick') h += `<p>${esc(nameOf(st, c.who))} выбирает на телефоне: красное, чёрное или зеро</p>`;
+  if (s === 'mod') h += modControls(st, c);
+  if (s === 'betting') h += `<p>Ставки: ${c.betsIn.length} из ${st.players.length}</p><button class="ok" onclick="act('betReveal')">Показать ставки и ответы</button>`;
+  if (s === 'bet_reveal') {
+    h += Object.entries(c.bets).map(([id, b]) => `<p>${esc(b.name)}: «${esc(b.answer)}», ставка ${b.bet}
+      ${c.verdicts[id] === undefined ? `<button class="ok" onclick="act('betVerdict',{pid:'${id}',ok:true})">Верно</button><button class="no" onclick="act('betVerdict',{pid:'${id}',ok:false})">Неверно</button>` : (c.verdicts[id] ? '✅' : '❌')}</p>`).join('');
+  }
+  if (s === 'revealed') {
+    const r = c.result;
+    if (r) h += `<p class="result">${esc(r.text || (r.roll ? `Выпало ${{ red: 'красное', black: 'чёрное', zero: 'зеро' }[r.roll]}: ${r.delta}` : (r.who ? `${r.who}: ${r.ok ? 'верно' : 'неверно'} ${r.delta}` : '')))}</p>`;
+    h += `<button class="ok" onclick="act('close')">Закрыть вопрос</button>`;
+  }
+  if (!['revealed', 'mod'].includes(s)) h += `<button class="ghost" onclick="act('skip')">Показать ответ, не начисляя</button>`;
+  return h + '</div>';
+}
+
+function modControls(st, c) {
+  const m = c.mod;
+  const who = nameOf(st, c.chooser);
+  if (m === 'double' || m === 'shield') return `<p>Кому получить «${esc(c.modInfo.title)}»? По умолчанию тот, кто выбирает (${esc(who)}).</p>${st.players.map((p) => `<button class="${p.id === c.chooser ? '' : 'ghost'}" onclick="modTarget('${p.id}')">${esc(p.name)}</button>`).join('')}`;
+  if (m === 'steal') return `<p>${esc(who)} забирает очки. У кого?</p>${playerButtons(st, "stealFrom", c.chooser)}`;
+  if (m === 'swap') return `<p>${esc(who)} меняется очками. С кем?</p>${playerButtons(st, "swapWith", c.chooser)}`;
+  return '';
+}
+const stealFrom = (pid) => act('applyMod', { from: pid });
+const swapWith = (pid) => act('applyMod', { from: pid });
+window.stealFrom = stealFrom; window.swapWith = swapWith;
+
+function finalPanel(st) {
+  const f = st.final;
+  let h = `<div class="panel"><b>${esc(f.title)}</b><p>${f.options.map((o) => `${o.struck ? '<s>' : ''}${esc(o.name)}${o.value != null ? ' (' + o.value + (f.unit ? ' ' + esc(f.unit) : '') + ')' : ''}${o.struck ? '</s>' : ''}`).join(' · ')}</p>`;
+  if (f.phase === 'strike') h += `<p>Вычёркивает ${esc(nameOf(st, f.striker))} (на телефоне)</p>`;
+  if (f.phase === 'bet') h += `<p>Ставки и ответы: ${f.betsIn.length} из ${st.players.length}</p>${Object.values(f.bets).map((b) => `<p>${esc(b.name)}: ${b.value}${f.unit ? ' ' + esc(f.unit) : ''}, ставка ${b.bet}</p>`).join('')}<button class="ok" onclick="act('finalReveal')">Показать результат</button>`;
+  if (f.phase === 'result') h += '<p>Финал сыгран</p>';
+  return h + '</div>';
+}
+
+const rename = (pid) => { const n = prompt('Новое имя игрока'); if (n) act('rename', { pid, name: n }); };
+for (const k of ['pick', 'setC', 'catTo', 'verd', 'modTarget', 'rename']) window[k] = eval(k);
+
+// ---------- запуск: загрузка файла игры, движок, связь ----------
+let engine = null, net = null, gameJson = null;
+const env = { joinUrl: '', code: '', qr: null };
+const base = () => location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+const keep = () => (location.search.match(/[?&]broker=[^&#]+/) || [''])[0].replace('&', '?');
+const tvUrl = (code) => base() + 'tv.html' + keep() + '#' + code;
+const playUrl = (code) => base() + 'play.html' + keep() + '#' + code;
+
+function saveGame() {
+  const blob = new Blob([JSON.stringify(gameJson, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (gameJson.title || 'game').replace(/[^\p{L}\p{N}._ -]+/gu, '').trim().replace(/\s+/g, '_') + '.json';
+  a.click();
+}
+function newGame() {
+  if (!confirm('Выйти из этой игры? Текущий счёт будет потерян.')) return;
+  try { sessionStorage.removeItem('svoya-game'); sessionStorage.removeItem('svoya-room'); } catch (e) {}
+  location.reload();
+}
+window.saveGame = saveGame; window.newGame = newGame;
+
+function begin(game) {
+  gameJson = game;
+  try { sessionStorage.setItem('svoya-game', JSON.stringify(game)); } catch (e) {}
+  engine = SvoyaEngine.createEngine(game, env);
+  env.onChange = () => { render({ state: engine.view('host') }); net && net.broadcast(); };
+  conn = { send: (o) => engine.handleHost(o), pid: null };
+  render({ state: engine.view('host') });
+  net = SvoyaNet.startHost(engine, (code) => {
+    env.code = code;
+    env.joinUrl = playUrl(code);
+    const q = qrcode(0, 'M'); q.addData(env.joinUrl); q.make();
+    env.qr = q.createDataURL(8, 4);
+    env.onChange();
+  }, (s, e) => {
+    let b = $('#netbanner');
+    if (!b) { b = document.createElement('div'); b.id = 'netbanner'; b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;background:#cf3d42;color:#fff;text-align:center;padding:6px;font:14px sans-serif'; document.body.appendChild(b); }
+    b.style.display = s === 'error' ? 'block' : 'none';
+    b.textContent = 'Нет связи с брокером соединений (' + e + '). Проверьте интернет.';
+  });
+}
+
+function load(text) {
+  const r = SvoyaSchema.normalize(text);
+  if (r.errors.length) {
+    $('#err').innerHTML = '<b>В файле найдены ошибки:</b><ul>' + r.errors.slice(0, 25).map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul>';
+    return;
+  }
+  begin(r.game);
+}
+
+function setup() {
+  $('#app').innerHTML = `<h2>Своя игра: ведущий</h2>
+    <div class="panel"><p><b>Загрузите файл игры</b> (JSON). Он читается только в вашем браузере и нигде не сохраняется.</p>
+      <input id="file" type="file" accept=".json,application/json,.txt">
+      <p>или вставьте текст:</p><textarea id="paste" rows="5" style="width:100%;border-radius:4px;border:0;padding:8px" placeholder='{"title": "...", "tours": [...], "final": {...}}'></textarea>
+      <button class="ok" onclick="load($('#paste').value)">Загрузить из текста</button><div id="err" style="margin-top:10px;color:#ffb4b6"></div></div>
+    <div class="panel"><button onclick="fetch('examples/sample.json').then((r) => r.text()).then(load)">Играть в пример</button>
+      <a href="editor.html"><button class="ghost">Создать игру в редакторе</button></a>
+      <a href="prompt.html"><button class="ghost">Сделать игру с помощью ИИ</button></a></div>`;
+  $('#file').onchange = (e) => { const f = e.target.files[0]; if (f) f.text().then(load); };
+}
+window.load = load;
+
+let saved = null;
+try { saved = sessionStorage.getItem('svoya-game'); } catch (e) {}
+if (saved) load(saved); else setup();
+</script></body></html>

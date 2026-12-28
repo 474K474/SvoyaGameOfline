@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Своя игра: редактор</title><link rel="stylesheet" href="css/style.css">
+<style>
+body { padding: 16px; max-width: 1100px; margin: 0 auto; font-size: 15px; }
+h2 { color: var(--amber); text-transform: uppercase; letter-spacing: .06em; margin: 18px 0 8px; }
+.box { background: var(--cell2); padding: 12px; margin: 10px 0; border-left: 4px solid var(--amber); }
+.box .box { background: #0a1688; border-left-color: #fff; }
+label { display: block; font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .08em; margin-top: 6px; }
+input, select, textarea { font: inherit; padding: 8px; border: 0; border-radius: 4px; background: #fff; color: #111; width: 100%; margin: 2px 0; }
+textarea { min-height: 56px; resize: vertical; }
+.slot { background: #06106b; padding: 10px; margin: 8px 0; }
+.g { display: grid; gap: 8px; grid-template-columns: 90px 140px 1fr 1fr; }
+.g2 { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+.sm { padding: 5px 10px; font-size: 13px; }
+.top { position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pic { display: inline-block; position: relative; margin: 4px 6px 0 0; } .pic img { height: 56px; border: 2px solid #fff; display: block; } .pic b { position: absolute; top: -6px; right: -6px; background: #cf3d42; border-radius: 50%; width: 18px; height: 18px; text-align: center; cursor: pointer; font-size: 12px; line-height: 18px; }
+#msg { color: #ffb4b6; } #msg.ok { color: #9be7b8; }
+@media (max-width: 800px) { .g, .g2 { grid-template-columns: 1fr; } }
+</style></head>
+<body class="small">
+<div class="top">
+  <b style="margin-right:10px;color:var(--amber)">Редактор игры</b>
+  <button onclick="$('#file').click()">Загрузить JSON</button><input id="file" type="file" accept=".json,application/json" hidden>
+  <button onclick="download()">Скачать JSON</button>
+  <button class="ok" onclick="play()">Играть</button>
+  <button class="ghost" onclick="useSample()">Начать с примера</button>
+  <a href="index.html"><button class="ghost">На главную</button></a>
+</div>
+<div id="msg"></div>
+<div id="app"></div>
+<script src="js/schema.js"></script>
+<script src="js/common.js"></script>
+<script>
+const KIND = { q: 'Обычный вопрос', cat: 'Кот в мешке', mod: 'Модификатор', casino: 'Казино (красное/чёрное/зеро)', bet: 'Ва-банк (со ставками)' };
+const MOD = { swap: 'Поменяйся баллами', shield: 'Щит', steal: 'Кража очков', double: 'Двойной риск' };
+let G = null;
+
+const blank = () => ({
+  title: 'Моя игра', casinoZeroMult: 10,
+  tours: [{ name: 'Тур 1', themes: [{ name: 'Тема 1', slots: [100, 200, 300].map((p) => ({ pts: p, kind: 'q', q: '', a: '' })) }] }],
+  final: { title: 'Финальный вопрос', rule: 'Игроки по очереди вычёркивают варианты, остаётся один. Ставь очки и пиши число. Кто ближе, тот забирает ставку.', unit: '', options: [{ name: 'Вариант 1', value: 0 }, { name: 'Вариант 2', value: 0 }, { name: 'Вариант 3', value: 0 }] },
+});
+
+function save() { try { sessionStorage.setItem('svoya-draft', JSON.stringify(G)); } catch (e) {} }
+function say(t, ok) { const m = $('#msg'); m.className = ok ? 'ok' : ''; m.innerHTML = t; }
+function get(path) { return path.split('.').reduce((o, k) => o[k], G); }
+function set(path, v) { const ks = path.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], G)[last] = v; }
+
+function slotHtml(p, s, si) {
+  const isQ = ['q', 'cat', 'bet'].includes(s.kind);
+  return `<div class="slot"><div class="g">
+    <div><label>Цена</label><input type="number" data-p="${p}.pts" value="${s.pts}"></div>
+    <div><label>Тип</label><select data-p="${p}.kind" data-re="1">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${s.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    ${s.kind === 'mod' ? `<div><label>Какой модификатор</label><select data-p="${p}.mod">${Object.entries(MOD).map(([k, v]) => `<option value="${k}" ${s.mod === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div></div>`
+      : s.kind === 'casino' ? '<div></div><div></div>'
+      : `<div><label>Вопрос</label><textarea data-p="${p}.q">${esc(s.q || '')}</textarea></div><div><label>Ответ</label><textarea data-p="${p}.a">${esc(s.a || '')}</textarea></div>`}
+  </div>
+  ${isQ ? `<div class="g2"><div><label>Заметка для ведущего (видит только он)</label><input data-p="${p}.note" value="${esc(s.note || '')}"></div>
+    <div><label>Особенности</label><label style="display:inline;text-transform:none;font-size:14px;color:#fff"><input type="checkbox" style="width:auto" data-p="${p}.hostJudged" ${s.hostJudged ? 'checked' : ''}> верность решает ведущий</label>
+    <label style="display:inline;text-transform:none;font-size:14px;color:#fff;margin-left:12px"><input type="checkbox" style="width:auto" data-p="${p}.invert" ${s.invert ? 'checked' : ''}> «плюс на минус»</label></div></div>
+    <div><label>Картинки (ссылка на изображение или файл)</label>${(s.pics || []).map((u, i) => (u === '+' ? `<span class="pic"><span style="font-size:36px;color:var(--amber)">+</span><b onclick="delPic('${p}',${i})">×</b></span>` : `<span class="pic"><img src="${esc(u)}"><b onclick="delPic('${p}',${i})">×</b></span>`)).join('')}
+    <div style="display:flex;gap:6px;margin-top:4px"><input placeholder="https://… ссылка на картинку" id="u-${p}" style="flex:1"><button class="sm" onclick="addUrl('${p}')">Добавить ссылку</button><button class="sm" onclick="addPlus('${p}')">Знак +</button><button class="sm" onclick="upload('${p}')">Загрузить файл</button></div></div>` : ''}
+  <div style="margin-top:6px"><button class="ghost sm" onclick="mv('${p.replace(/\.\d+$/, '')}',${si},-1)">↑</button><button class="ghost sm" onclick="mv('${p.replace(/\.\d+$/, '')}',${si},1)">↓</button><button class="no sm" onclick="del('${p.replace(/\.\d+$/, '')}',${si})">Удалить вопрос</button></div></div>`;
+}
+
+function render() {
+  const f = G.final;
+  let h = `<div class="box"><label>Название игры</label><input data-p="title" value="${esc(G.title)}">
+    <label>Сколько очков выигрывает тот, кто угадал «зеро» в казино (во сколько раз больше цены)</label><input type="number" data-p="casinoZeroMult" value="${G.casinoZeroMult}"></div>`;
+  G.tours.forEach((t, ti) => {
+    h += `<h2>Тур ${ti + 1}</h2><div class="box"><label>Название тура</label><input data-p="tours.${ti}.name" value="${esc(t.name)}">`;
+    t.themes.forEach((th, hi) => {
+      h += `<div class="box"><label>Тема</label><input data-p="tours.${ti}.themes.${hi}.name" value="${esc(th.name)}">`;
+      th.slots.forEach((s, si) => { h += slotHtml(`tours.${ti}.themes.${hi}.slots.${si}`, s, si); });
+      h += `<button class="sm" onclick="addSlot(${ti},${hi})">+ Вопрос</button> <button class="ghost sm" onclick="mv('tours.${ti}.themes',${hi},-1)">↑ тему</button><button class="ghost sm" onclick="mv('tours.${ti}.themes',${hi},1)">↓ тему</button><button class="no sm" onclick="del('tours.${ti}.themes',${hi})">Удалить тему</button></div>`;
+    });
+    h += `<button class="sm" onclick="addTheme(${ti})">+ Тема</button> <button class="no sm" onclick="del('tours',${ti})">Удалить тур</button></div>`;
+  });
+  h += `<button onclick="addTour()">+ Тур</button>`;
+  h += `<h2>Финал</h2><div class="box"><div class="g2"><div><label>Заголовок</label><input data-p="final.title" value="${esc(f.title)}"></div><div><label>Единица измерения ответа (км, лет, м…)</label><input data-p="final.unit" value="${esc(f.unit || '')}"></div></div>
+    <label>Правило (его видят игроки)</label><textarea data-p="final.rule">${esc(f.rule)}</textarea>
+    <label>Варианты: игроки вычёркивают их по очереди, остаётся один. Ответ — число</label>
+    ${f.options.map((o, i) => `<div class="g2"><input data-p="final.options.${i}.name" value="${esc(o.name)}" placeholder="Что именно спрашиваем"><div style="display:flex;gap:6px"><input type="number" data-p="final.options.${i}.value" value="${o.value}" placeholder="Правильный ответ"><button class="no sm" onclick="del('final.options',${i})">×</button></div></div>`).join('')}
+    <button class="sm" onclick="G.final.options.push({ name: '', value: 0 }); save(); render();">+ Вариант</button></div>`;
+  $('#app').innerHTML = h;
+}
+
+document.addEventListener('input', (e) => {
+  const p = e.target.dataset && e.target.dataset.p;
+  if (!p) return;
+  let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (e.target.type === 'number') v = v === '' ? 0 : Number(v);
+  set(p, v);
+  if (e.target.type === 'checkbox' && !v) { const ks = p.split('.'); delete get(ks.slice(0, -1).join('.'))[ks.pop()]; }
+  save();
+  if (e.target.dataset.re) render();
+});
+
+function mv(arrPath, i, d) { const a = get(arrPath); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(); render(); }
+function del(arrPath, i) { const a = get(arrPath); if (a.length <= 1 && !arrPath.includes('options')) return say('Нужно оставить хотя бы один элемент'); if (!confirm('Удалить?')) return; a.splice(i, 1); save(); render(); }
+function addSlot(ti, hi) { const sl = G.tours[ti].themes[hi].slots; const last = sl[sl.length - 1]; sl.push({ pts: last ? last.pts + (sl.length > 1 ? last.pts - sl[sl.length - 2].pts : 100) : 100, kind: 'q', q: '', a: '' }); save(); render(); }
+function addTheme(ti) { const t = G.tours[ti]; const n = t.themes[0] ? t.themes[0].slots.length : 3; t.themes.push({ name: 'Новая тема', slots: (t.themes[0] ? t.themes[0].slots : [{ pts: 100 }, { pts: 200 }, { pts: 300 }]).slice(0, n).map((s) => ({ pts: s.pts, kind: 'q', q: '', a: '' })) }); save(); render(); }
+function addTour() { G.tours.push({ name: 'Тур ' + (G.tours.length + 1), themes: [{ name: 'Тема 1', slots: [200, 400, 600].map((p) => ({ pts: p, kind: 'q', q: '', a: '' })) }] }); save(); render(); }
+function addUrl(p) { const el = document.getElementById('u-' + p); if (!el.value.trim()) return; const s = get(p); (s.pics = s.pics || []).push(el.value.trim()); save(); render(); }
+function addPlus(p) { const s = get(p); (s.pics = s.pics || []).push('+'); save(); render(); }
+function delPic(p, i) { get(p).pics.splice(i, 1); if (!get(p).pics.length) delete get(p).pics; save(); render(); }
+function upload(p) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => {
+    const file = inp.files[0]; if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const s = get(p); (s.pics = s.pics || []).push(c.toDataURL('image/jpeg', 0.82)); save(); render();
+      say('Картинка встроена в файл игры (файл станет тяжелее).', true);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  inp.click();
+}
+
+function checked() {
+  const r = SvoyaSchema.normalize(G);
+  if (r.errors.length) { say('<b>Нужно поправить:</b><ul>' + r.errors.slice(0, 15).map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul>'); return null; }
+  say(r.warnings.length ? esc(r.warnings.join('; ')) : 'Всё в порядке', true);
+  return r.game;
+}
+function download() {
+  const g = checked(); if (!g) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(g, null, 2)], { type: 'application/json' }));
+  a.download = (g.title || 'game').replace(/[^\p{L}\p{N}._ -]+/gu, '').trim().replace(/\s+/g, '_') + '.json';
+  a.click();
+}
+function play() {
+  const g = checked(); if (!g) return;
+  try { sessionStorage.setItem('svoya-game', JSON.stringify(g)); sessionStorage.removeItem('svoya-room'); } catch (e) { return say('Файл слишком большой для запуска из редактора: скачайте JSON и загрузите его на странице ведущего'); }
+  location.href = 'host.html';
+}
+function useSample() { if (!confirm('Заменить текущую игру примером?')) return; fetch('examples/sample.json').then((r) => r.json()).then((j) => { G = j; save(); render(); }); }
+$('#file').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then((t) => { const r = SvoyaSchema.normalize(t); if (r.errors.length) return say('<b>Файл не подходит:</b><ul>' + r.errors.slice(0, 15).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'); G = r.game; save(); render(); say('Файл загружен', true); });
+};
+try { const d = sessionStorage.getItem('svoya-draft'); G = d ? JSON.parse(d) : null; } catch (e) {}
+if (!G) G = blank();
+render();
+</script></body></html>

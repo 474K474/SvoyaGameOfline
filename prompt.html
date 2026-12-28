@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Своя игра: промпт для ИИ</title><link rel="stylesheet" href="css/style.css">
+<style>body{padding:20px;max-width:900px;margin:0 auto;font-size:16px} pre{background:#06106b;padding:14px;white-space:pre-wrap;max-height:50vh;overflow:auto;font-size:13px} ol li{margin:6px 0} h1{font-size:26px;color:var(--amber);text-transform:uppercase}</style></head>
+<body class="small">
+<h1>Сделать игру с помощью ИИ</h1>
+<ol>
+  <li>Скопируйте промпт ниже (или скачайте файлом) и отправьте его своему ИИ-помощнику: Claude, ChatGPT, Gemini или любому другому.</li>
+  <li>ИИ расспросит вас про игру, придумает вместе с вами темы и вопросы.</li>
+  <li>В конце он выдаст один JSON. Сохраните его как <code>game.json</code>.</li>
+  <li>Откройте <a style="color:#9fb0ff" href="host.html">страницу ведущего</a> и загрузите файл. Если что-то не так, сайт покажет, какие поля поправить.</li>
+</ol>
+<div class="row"><button class="ok" id="copy">Скопировать промпт</button><button id="dl">Скачать .md</button><a href="examples/sample.json" download><button class="ghost">Пример готового файла</button></a><a href="index.html"><button class="ghost">На главную</button></a></div>
+<pre id="p">Загрузка…</pre>
+<script>
+let text = '';
+fetch('docs/prompt.md').then((r) => r.text()).then((t) => { text = t; document.getElementById('p').textContent = t; }).catch(() => { document.getElementById('p').textContent = 'Не удалось загрузить промпт. Откройте сайт через GitHub Pages.'; });
+document.getElementById('copy').onclick = () => navigator.clipboard.writeText(text).then(() => { document.getElementById('copy').textContent = 'Скопировано'; });
+document.getElementById('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' })); a.download = 'svoya-igra-prompt.md'; a.click(); };
+</script></body></html>

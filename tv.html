@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Своя игра — экран</title><link rel="stylesheet" href="css/style.css"></head>
+<body><div id="app"></div>
+<script src="lib/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/common.js"></script>
+<script>
+function render(m) {
+  const st = m.state, app = $('#app');
+  if (st.phase === 'lobby') {
+    app.innerHTML = `<div class="lobby"><h1>${esc(st.title)}</h1>
+      <div class="ticketqr"><img class="qr" src="${st.qr}"><div><p class="lead">Наведи камеру телефона на код и нажми «Войти в игру»</p><p class="url">Код комнаты: ${esc((st.code || '').toUpperCase())}</p></div></div>
+      ${st.players.length ? scoreboard(st, false) : '<p class="lead" style="margin-top:2vw">Пока никого нет</p>'}</div>`;
+    return;
+  }
+  if (st.phase === 'final_ready') {
+    app.innerHTML = `<div class="lobby"><h1 style="font-size:8vw">Финал</h1><p class="lead">Три тура позади</p>${scoreboard(st, false)}</div>`;
+    return;
+  }
+  if (st.phase === 'final') return renderFinal(st, app);
+  if (st.intro) {
+    const key = 'intro' + st.tour;
+    if (window.__introKey === key) return;
+    window.__introKey = key;
+    app.innerHTML = `<div class="intro"><h1>${esc(st.tourName)}</h1><div class="intro-list">${st.themeNames.map((n, i) => `<div class="intro-theme" style="animation-delay:${0.2 + i * 0.5}s">${esc(n)}</div>`).join('')}</div></div>`;
+    return;
+  }
+  window.__introKey = null;
+  let html = `<div class="title"><h1>${esc(st.tourName)}</h1></div>`;
+  html += '<table class="board">' + st.board.map((th) =>
+    `<tr><th>${esc(th.name)}</th>${th.slots.map((s) => `<td class="${s.used ? 'used' : ''} ${s.open ? 'open' : ''}">${s.pts}</td>`).join('')}</tr>`).join('') + '</table>';
+  if (st.tourDone) html += '<p class="lead center">Тур закончен</p>';
+  html += scoreboard(st);
+  if (st.cur) html += `<div class="overlay">${curHtml(st)}${scoreboard(st)}</div>`;
+  app.innerHTML = html;
+}
+
+function curHtml(st) {
+  const c = st.cur;
+  let h = questionBlock(c, st);
+  const s = c.status;
+  if (c.kind === 'casino' && s !== 'revealed') h += roulette();
+  if (s === 'buzz') h += wrongHtml(c) + `<p class="state pulse">Жмите кнопку на телефоне!${c.locked.length ? ' Уже отвечали: ' + c.locked.map((id) => esc(nameOf(st, id))).join(', ') : ''}</p>`;
+  if (s === 'answering') h += wrongHtml(c) + `<p class="state">${esc(nameOf(st, c.who))} отвечает</p>`;
+  if (s === 'casino_pick') h += `<p class="state">${esc(nameOf(st, c.who))} выбирает: красное, чёрное или зеро</p>`;
+  if (s === 'betting') h += `<p class="state pulse">Ставки и ответы на телефонах: ${c.betsIn.length} из ${st.players.length}</p>`;
+  if (s === 'bet_reveal' || (s === 'revealed' && c.kind === 'bet')) {
+    h += '<div class="panel">' + Object.values(c.bets).map((b) => `<p class="big">${esc(b.name)}: «${esc(b.answer)}», ставка ${b.bet}</p>`).join('') + '</div>';
+  }
+  if (s === 'revealed') {
+    if (c.a && c.kind !== 'mod') h += `<div class="answer">${esc(c.a)}</div>`;
+    h += wrongHtml(c);
+    const r = c.result;
+    if (r) {
+      const notes = r.notes && r.notes.length ? ' (' + r.notes.join(', ') + ')' : '';
+      if (r.text) h += `<p class="result">${esc(r.text)}</p>`;
+      else if (r.roll) h += `<p class="result"><span class="disc small ${r.roll}"></span>Выпало ${{ red: 'красное', black: 'чёрное', zero: 'зеро' }[r.roll]}. ${esc(r.who)} ${r.ok ? 'угадал' : 'не угадал'}: ${sign(r.delta)}${notes}</p>`;
+      else if (r.who) h += `<p class="result">${esc(r.who)}: ${r.ok ? 'верно' : 'неверно'}, ${sign(r.delta)}${notes}</p>`;
+    }
+  }
+  return h;
+}
+
+function renderFinal(st, app) {
+  const f = st.final;
+  let h = `<div class="title"><h1>Финал</h1></div><div class="pass"><div class="pass-top"><span>${esc(f.title)}</span><span></span></div><div class="pass-main"><p class="lead dark">${esc(f.rule)}</p><div class="opts">`;
+  h += f.options.map((o, i) => `<span class="${o.struck ? 'struck' : ''} ${f.chosen === i ? 'chosen' : ''}">${esc(o.name)}</span>`).join('') + '</div></div></div>';
+  if (f.phase === 'strike') h += `<p class="state">Вычёркивает: ${esc(nameOf(st, f.striker))}</p>`;
+  if (f.phase === 'bet') h += `<p class="state pulse">Ставки и ответы: ${f.betsIn.length} из ${st.players.length}</p>`;
+  if (f.phase === 'result' && f.result) {
+    const r = f.result;
+    h += `<div class="answer">Правильно: ${r.value}${r.unit ? ' ' + esc(r.unit) : ''} (${esc(r.name)})</div>`;
+    h += r.entries.map((e) => `<p class="big">${esc(e.name)}: ${e.value}${r.unit ? ' ' + esc(r.unit) : ''}, ошибка ${e.diff}, ставка ${e.bet} ${r.winners.includes(e.id) ? 'победа, +' + e.bet : '−' + e.bet}</p>`).join('');
+  }
+  app.innerHTML = h + scoreboard(st, false);
+}
+
+connect('tv', render);
+</script></body></html>
