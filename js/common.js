@@ -15,7 +15,7 @@ function connect(role, onMsg) {
 }
 
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nameOf = (st, id) => (st.players.find((p) => p.id === id) || {}).name || '';
 const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 

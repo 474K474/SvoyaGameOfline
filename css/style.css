@@ -30,7 +30,7 @@ body.small .board th { font-size: 12px; padding: 5px 6px; }
 body.small .board td { font-size: 22px; height: 44px; text-shadow: 1px 1px 0 #000; }
 
 /* ---------- игроки ---------- */
-.score { display: flex; gap: .8vw; margin-top: 1.4vw; }
+.score { display: flex; margin-top: 1.4vw; } .score > * + * { margin-left: .8vw; }
 .pl { flex: 1; position: relative; background: var(--cell); border: .25vw solid var(--cell); padding: .5vw 1.2vw; display: flex; justify-content: space-between; align-items: baseline; }
 .pl.now { border-color: var(--amber); } .pl.off { opacity: .45; }
 .pn { text-transform: uppercase; font-weight: 700; font-size: 1.8vw; letter-spacing: .04em; }
@@ -39,11 +39,11 @@ body.small .board td { font-size: 22px; height: 44px; text-shadow: 1px 1px 0 #00
 .picker { position: absolute; left: 1.2vw; top: -.8vw; background: var(--amber); color: #1a1500; font-size: .95vw; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: .05vw .7vw; }
 .chip { font-style: normal; font-size: .6em; margin-left: .6em; padding: .05em .6em; background: #fff; color: var(--cell); font-weight: 800; letter-spacing: .06em; vertical-align: .15em; }
 .chip.dbl { background: var(--amber); color: #1a1500; }
-body.small .score { gap: 6px; margin-top: 12px; } body.small .pl { padding: 6px 10px; border-width: 2px; }
+body.small .score { margin-top: 12px; } body.small .score > * + * { margin-left: 6px; } body.small .pl { padding: 6px 10px; border-width: 2px; }
 body.small .pn { font-size: 13px; } body.small .ps { font-size: 22px; } body.small .picker { font-size: 9px; top: -8px; left: 8px; padding: 0 6px; }
 
 /* ---------- вопрос ---------- */
-.overlay { z-index: 50; position: fixed; inset: 0; padding: 2.4vw 4vw; overflow: auto; display: flex; flex-direction: column; justify-content: center; background: var(--bg); }
+.overlay { z-index: 50; position: fixed; top: 0; right: 0; bottom: 0; left: 0; padding: 2.4vw 4vw; overflow: auto; display: flex; flex-direction: column; justify-content: center; background: var(--bg); }
 .pass { background: var(--cell); width: 100%; border: .35vw solid var(--line); }
 .pass-top { display: flex; justify-content: space-between; align-items: baseline; padding: .9vw 2.4vw; background: var(--cell2); text-transform: uppercase; font-weight: 800; font-size: 2vw; letter-spacing: .06em; }
 .pass-top .fare { font-size: 3.4vw; color: var(--amber); line-height: 1; }
@@ -65,18 +65,18 @@ h1.q { font-size: 3.6vw; line-height: 1.25; font-weight: 800; text-transform: up
 .answer { margin: 1.6vw auto 0; display: block; width: fit-content; background: var(--ok); color: #fff; padding: .8vw 2.4vw; font-size: 2.8vw; font-weight: 800; text-transform: uppercase; }
 .result { margin-top: 1.2vw; font-size: 2.3vw; color: var(--amber); text-align: center; }
 .panel { background: var(--cell2); padding: .8vw 1.4vw; margin: 1vw 0; }
-.roulette { display: flex; gap: 1.2vw; margin-top: 1.4vw; justify-content: center; }
+.roulette { display: flex; margin-top: 1.4vw; justify-content: center; } .roulette > * + * { margin-left: 1.2vw; }
 .disc { display: inline-flex; align-items: center; justify-content: center; width: 10vw; height: 10vw; border-radius: 50%; font-size: 1.6vw; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #fff; border: .4vw solid #fff; }
 .disc.red { background: #c61e2b; } .disc.black { background: #141414; } .disc.zero { background: #138a3c; }
 .disc.small { width: 4vw; height: 4vw; font-size: 0; border-width: .2vw; vertical-align: middle; margin-right: 1vw; }
-.opts { display: flex; gap: 1vw; flex-wrap: wrap; margin: 1.2vw 0 0; justify-content: center; }
+.opts { display: flex; flex-wrap: wrap; margin: 1.2vw 0 0; justify-content: center; } .opts > * { margin: 0 .5vw 1vw; }
 .opts span { background: var(--cell2); padding: .6vw 1.6vw; font-size: 2.2vw; font-weight: 700; border: .2vw solid var(--cell2); }
 .opts span.struck { text-decoration: line-through; opacity: .3; } .opts span.chosen { border-color: var(--amber); color: var(--amber); }
 
 /* ---------- лобби ---------- */
 .lobby { text-align: center; padding-top: 2vw; }
 .lobby h1 { font-size: 6vw; letter-spacing: .06em; text-transform: uppercase; color: var(--amber); margin: .6vw 0 2vw; }
-.ticketqr { display: inline-flex; align-items: center; gap: 3vw; background: var(--cell); padding: 1.6vw 3vw 1.6vw 1.6vw; text-align: left; }
+.ticketqr { display: inline-flex; align-items: center; background: var(--cell); padding: 1.6vw 3vw 1.6vw 1.6vw; text-align: left; }
 .lobby img.qr { width: 18vw; display: block; background: #fff; padding: .6vw; }
 .ticketqr .lead { color: #fff; font-size: 2.2vw; max-width: 28vw; margin: 0; } .lobby .url { font-family: Consolas, monospace; font-size: 1.5vw; color: var(--mute); margin: 1vw 0 0; }
 .lobby .score { max-width: 70vw; margin: 3vw auto 0; }
@@ -94,7 +94,7 @@ body.small .art { height: 84px; margin: 0 4px; border-width: 2px; } body.small .
 body.small .photo { max-height: 200px; max-width: 100%; border-width: 2px; }
 body.small .answer { font-size: 17px; padding: 6px 12px; } body.small .result { font-size: 15px; } body.small .state { font-size: 16px; }
 body.small .wrong { font-size: 14px; padding: 3px 10px; margin: 8px 6px 0 0; }
-body.small .disc { width: 70px; height: 70px; font-size: 11px; border-width: 3px; } body.small .roulette { gap: 8px; }
+body.small .disc { width: 70px; height: 70px; font-size: 11px; border-width: 3px; } body.small .roulette > * + * { margin-left: 8px; }
 body.small .opts span { font-size: 14px; padding: 4px 10px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 input { font: inherit; padding: 12px; border-radius: 4px; border: 0; width: 100%; margin: 4px 0; background: #fff; color: #111; }
@@ -113,6 +113,8 @@ input { font: inherit; padding: 12px; border-radius: 4px; border: 0; width: 100%
 /* ---------- заставка тура: темы выезжают по одной ---------- */
 .intro { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
 .intro h1 { font-size: 5vw; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); margin-bottom: 3vw; }
-.intro-list { display: flex; flex-direction: column; gap: 1.2vw; align-items: center; }
+.intro-list { display: flex; flex-direction: column; align-items: center; } .intro-list > * + * { margin-top: 1.2vw; }
 .intro-theme { background: var(--cell); padding: .9vw 5vw; min-width: 40vw; font-size: 3.4vw; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; opacity: 0; transform: translateY(2vw); animation: introIn .35s ease-out forwards; }
 @keyframes introIn { to { opacity: 1; transform: none; } }
+
+.ticketqr > * + * { margin-left: 3vw; }
